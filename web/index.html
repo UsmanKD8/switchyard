@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SwitchYard: CPU scheduling simulator</title>
+<meta name="description" content="Sixteen CPU scheduling algorithms on one timeline. Edit the processes and see who runs, who waits and why.">
+<meta name="theme-color" content="#12343b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#board"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23h26M3 23h8L21 9h8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="23" r="3.6" fill="#ffb01f"/></svg>SwitchYard</a>
+  <nav id="nav"><a href="#board">Timeline</a><a href="#compare">Compare</a><a href="#guide">Guide</a><a href="#team">Team</a></nav>
+  <label class="who">Workspace <select id="who"></select></label>
+</header>
+
+<main>
+  <section id="page-board" class="page">
+    <aside class="routes" id="routes" aria-label="Algorithm"></aside>
+    <div class="work">
+      <div class="title">
+        <div><h1 id="algo-name"></h1><p id="algo-rule"></p></div>
+        <label class="route-select">Algorithm <select id="algo-select"></select></label>
+        <label id="quantum-box">Quantum <input id="quantum" type="number" min="1" max="20" inputmode="numeric"></label>
+      </div>
+
+      <div class="panel">
+        <dl class="figures" id="figures"></dl>
+        <div class="lanes-scroll"><div class="lanes" id="lanes"></div></div>
+        <div class="legend"><span><i class="k-run"></i>On the CPU</span><span><i class="k-wait"></i>Waiting</span><span>Drag across the timeline to move through time.</span></div>
+      </div>
+
+      <div class="now panel">
+        <div class="transport">
+          <button id="play" class="primary">Play</button>
+          <button id="back" aria-label="One unit back">&#8592;</button>
+          <input id="scrub" type="range" min="0" value="0" aria-label="Time">
+          <button id="forward" aria-label="One unit forward">&#8594;</button>
+          <output id="clock"></output>
+        </div>
+        <div class="signals"><div><h2>On the CPU</h2><div id="on-cpu"></div></div><div><h2>Ready</h2><div id="ready"></div></div>
+          <div class="reason"><h2>Why</h2><ul id="why"></ul></div></div>
+      </div>
+
+      <div class="panel">
+        <div class="bar"><h2>Processes</h2>
+          <select id="sample" aria-label="Load a sample"><option value="">Load a sample</option></select>
+          <button id="random">Random</button><button id="add">Add process</button></div>
+        <p id="problem" role="alert"></p>
+        <div class="table-scroll"><table id="procs"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="page-compare" class="page wide">
+    <h1>Compare all sixteen</h1>
+    <p class="lead">The same processes under every algorithm. Select a row to open it on the timeline.</p>
+    <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option><option value="late">Missed deadlines</option></select></label></div>
+    <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th><th>Missed deadlines</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section id="page-guide" class="page wide"><h1>Guide</h1>
+    <p class="lead">Turnaround = finish &minus; arrival. Waiting = turnaround &minus; burst. Response = first run &minus; arrival. A lower priority number is more important.</p>
+    <div id="guide-list"></div></section>
+
+  <section id="page-team" class="page wide"><h1>Team</h1>
+    <p class="lead">Operating Systems (CSC203) semester project.</p>
+    <div class="team" id="team-list"></div>
+    <p class="note">Each member's workspace keeps its own processes, algorithm and quantum. Workspaces are saved in this browser only, without a login.</p></section>
+</main>
+<script src="js/engine.js"></script><script src="js/metrics.js"></script><script src="js/content.js"></script><script src="js/app.js"></script>
+</body>
+</html>
