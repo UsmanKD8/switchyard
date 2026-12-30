@@ -1,5 +1,5 @@
 // Offline support: network first, cached copy when there is no internet.
-const CACHE = "switchyard-v8";
+const CACHE = "switchyard-v9";
 const FILES = ["./", "index.html", "links.html", "style.css", "js/engine.js", "js/metrics.js", "js/content.js",
   "js/app.js", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES))); self.skipWaiting(); });
