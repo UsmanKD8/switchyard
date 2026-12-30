@@ -26,8 +26,8 @@
     });
   }
 
-  const compareAll = (procs, q) => Object.keys(Engine.ALGORITHMS).map((key) => {
-    const r = Engine.run(key, procs, q);
+  const compareAll = (procs, q, priority) => Object.keys(Engine.ALGORITHMS).map((key) => {
+    const r = Engine.run(key, procs, q, priority);
     return { key, r, s: summarize(procs, r) };
   });
 

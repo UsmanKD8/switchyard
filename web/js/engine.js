@@ -1,10 +1,14 @@
 /* SwitchYard - PART 1: SCHEDULING ENGINE
    Owner: Muhammad Usman Farooqi (25SP-011-AI)
 
-   One simulator, ten policies. A policy says which ready process is best
+   One simulator, eight policies. A policy says which ready process is best
    (score), whether it may interrupt the running one (preemptive) and how long
    a turn lasts (slice). Time moves one unit at a time.
-   Ties: earlier arrival, then lower process number. Lower priority number wins. */
+   Priority is an option for every policy, not a policy of its own:
+     off  processes are chosen by the policy alone
+     non  better priority goes first, but never interrupts the running process
+     pre  better priority goes first and may interrupt
+   Equal priorities are settled by the policy. Ties: earlier arrival, then lower process number. Lower priority number wins. */
 (function (root) {
   "use strict";
   const weight = (p) => Math.max(1, 10 - p.priority);
@@ -18,8 +22,6 @@
     LJF: { name: "Longest Job First", score: (p) => -p.burst, why: (p) => `it has the longest burst, ${p.burst}` },
     LRTF: { name: "Longest Remaining Time First", preemptive: true, score: (p, c) => -c.left[p.pid], why: (p, c) => `it has the most time left, ${c.left[p.pid]}` },
     HRRN: { name: "Highest Response Ratio Next", score: (p, c) => -ratio(p, c), why: (p, c) => `its response ratio is highest, ${ratio(p, c).toFixed(2)}` },
-    PNP: { name: "Priority, non-preemptive", uses: ["priority"], score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
-    PP: { name: "Priority, preemptive", uses: ["priority"], preemptive: true, score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
     RR: { name: "Round Robin", uses: ["quantum"], fifo: true, score: () => 0, slice: (p, c) => c.q, why: () => "it is at the front of the queue" },
     LOTTERY: { name: "Lottery", uses: ["quantum", "priority"], slice: (p, c) => c.q,
       pick(ready, c) {
@@ -39,7 +41,7 @@
     };
   }
 
-  function run(key, processes, quantum = 2, seed = 7) {
+  function run(key, processes, quantum = 2, priority = "off", seed = 7) {
     const a = ALGORITHMS[key];
     if (!a || !processes.length) throw new Error("Choose an algorithm and add at least one process.");
     const coming = [...processes].sort((x, y) => x.arrival - y.arrival || x.pid - y.pid);
@@ -48,8 +50,16 @@
     let cur = null, used = 0, limit = Infinity;
 
     const log = (type, pid, text) => steps.push({ t: c.t, type, pid, text });
-    const compare = (x, y) => a.score(x, c) - a.score(y, c) || (a.fifo ? 0 : x.arrival - y.arrival || x.pid - y.pid);
-    const pick = () => (a.pick ? a.pick(c.ready, c) : c.ready.reduce((best, p) => (compare(p, best) < 0 ? p : best)));
+    const rank = (p) => (priority === "off" ? 0 : p.priority);
+    const compare = (x, y) => rank(x) - rank(y) || a.score(x, c) - a.score(y, c) || (a.fifo ? 0 : x.arrival - y.arrival || x.pid - y.pid);
+    const best = () => { const top = Math.min(...c.ready.map(rank)); return c.ready.filter((p) => rank(p) === top); };
+    const pick = () => (a.pick ? a.pick(best(), c) : c.ready.reduce((b, p) => (compare(p, b) < 0 ? p : b)));
+    const reason = (p, others) => {
+      if (!others.length) return "it is the only process ready";
+      if (others.every((x) => rank(x) > rank(p))) return `it has the best priority, ${p.priority}`;
+      const equal = others.some((x) => rank(x) !== rank(p)) ? `among those with priority ${p.priority}, ` : "";
+      return equal + a.why(p, c);
+    };
     const occupy = (pid, start, end) => {
       const last = segments[segments.length - 1];
       if (last && last.pid === pid) last.end = end; else segments.push({ pid, start, end });
@@ -66,10 +76,11 @@
         if (c.ready.length) log("expire", cur.pid, `P${cur.pid} has used its turn of ${limit} and goes back to the queue.`);
         c.ready.push(cur); cur = null;
       }
-      if (cur && a.preemptive && c.ready.length) {
+      if (cur && c.ready.length && (a.preemptive || priority === "pre")) {
         const rival = pick();
-        if (compare(rival, cur) < 0) {
-          log("preempt", cur.pid, `P${cur.pid} is interrupted by P${rival.pid}: ${a.why(rival, c)}.`);
+        const allowed = rank(rival) === rank(cur) ? a.preemptive : priority === "pre";
+        if (allowed && compare(rival, cur) < 0) {
+          log("preempt", cur.pid, `P${cur.pid} is interrupted by P${rival.pid}: ${reason(rival, [cur, ...c.ready.filter((p) => p !== rival)])}.`);
           c.ready.push(cur);
           cur = null;
         }
@@ -82,7 +93,7 @@
           continue;
         }
         cur = pick();
-        const why = c.ready.length === 1 ? "it is the only process ready" : a.why(cur, c);
+        const why = reason(cur, c.ready.filter((p) => p !== cur));
         c.ready.splice(c.ready.indexOf(cur), 1);
         used = 0; limit = a.slice ? a.slice(cur, c) : Infinity;
         first[cur.pid] ??= c.t;

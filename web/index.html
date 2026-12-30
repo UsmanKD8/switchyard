@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwitchYard: CPU scheduling simulator</title>
-<meta name="description" content="Ten CPU scheduling algorithms on one timeline. Edit the processes and see who runs, who waits and why.">
+<meta name="description" content="Eight CPU scheduling algorithms on one timeline. Edit the processes and see who runs, who waits and why.">
 <meta name="theme-color" content="#12343b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -20,11 +20,11 @@
 
 <main>
   <section id="page-board" class="page">
-    <aside class="routes" id="routes" aria-label="Algorithm"></aside>
     <div class="work">
+      <div class="routes" id="routes" role="group" aria-label="Algorithm"></div>
       <div class="title">
         <div><p class="owner" id="owner"></p><h1 id="algo-name"></h1><p id="algo-rule"></p></div>
-        <label class="route-select">Algorithm <select id="algo-select"></select></label>
+        <label>Priority <select class="priority"></select></label>
         <label id="quantum-box">Quantum <input id="quantum" type="number" min="1" max="20" inputmode="numeric"></label>
       </div>
 
@@ -57,14 +57,15 @@
   </section>
 
   <section id="page-compare" class="page wide">
-    <h1>Compare all ten</h1>
+    <h1>Compare all eight</h1>
     <p class="lead">The same processes under every algorithm. Select a row to open it on the timeline.</p>
-    <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option></select></label></div>
+    <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option></select></label><label>Priority <select class="priority"></select></label></div>
     <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="by">By</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section id="page-guide" class="page wide"><h1>Guide</h1>
-    <p class="lead">Turnaround = finish &minus; arrival. Waiting = turnaround &minus; burst. Response = first run &minus; arrival. A lower priority number is more important.</p>
+    <p class="lead">Turnaround = finish &minus; arrival. Waiting = turnaround &minus; burst. Response = first run &minus; arrival. </p>
+    <p class="lead"><strong>Priority works with every algorithm.</strong> Turn it on and the lowest priority number goes first; processes with equal priority follow the algorithm's own rule. Non-preemptive lets the running process continue, preemptive lets a more important arrival interrupt it.</p>
     <div id="guide-list"></div></section>
 
   <section id="page-team" class="page wide"><h1>Team</h1>

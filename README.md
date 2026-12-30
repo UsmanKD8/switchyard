@@ -1,15 +1,16 @@
 # SwitchYard
 
-Ten CPU scheduling algorithms on one timeline. Edit the processes and see at once who runs, who waits and why.
+Eight CPU scheduling algorithms on one timeline. Edit the processes and see at once who runs, who waits and why.
 
 **Live app:** https://switchyard-mauve.vercel.app
 
 | Member | Algorithms |
 |---|---|
-| Usman | SJF, SRTF |
+| Usman | SJF, SRTF, Round Robin |
 | Rayyan | FCFS, HRRN |
-| Ashar | LJF, LRTF |
-| Team | Priority (non-preemptive), Priority (preemptive), Round Robin, Lottery |
+| Ashar | LJF, LRTF, Lottery |
+
+Priority is an option for every algorithm: off, non-preemptive or preemptive. Processes with equal priority follow the algorithm's own rule.
 
 ## Team
 
@@ -22,7 +23,7 @@ Ten CPU scheduling algorithms on one timeline. Edit the processes and see at onc
 ## Use
 
 - **Timeline:** choose an algorithm, edit the process table, press Play or drag across the timeline.
-- **Compare:** the same processes under all ten algorithms.
+- **Compare:** the same processes under all eight algorithms.
 - **Names at the top:** choose Usman, Rayyan or Ashar to open that member's algorithms. Each member keeps separate processes, algorithm and quantum. Workspaces are saved in that browser only; there is no login and nothing syncs between devices.
 - **Offline:** open the live app once, then install it from Chrome or Edge.
 
