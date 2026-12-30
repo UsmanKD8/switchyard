@@ -4,11 +4,12 @@ Ten CPU scheduling algorithms on one timeline. Edit the processes and see at onc
 
 **Live app:** https://switchyard-mauve.vercel.app
 
-| Family | Algorithms |
+| Member | Algorithms |
 |---|---|
-| Order and length | FCFS, SJF, SRTF, LJF, LRTF, HRRN |
-| Priority | Priority (non-preemptive), Priority (preemptive) |
-| Time sharing | Round Robin, Lottery |
+| Usman | SJF, SRTF |
+| Rayyan | FCFS, HRRN |
+| Ashar | LJF, LRTF |
+| Team | Priority (non-preemptive), Priority (preemptive), Round Robin, Lottery |
 
 ## Team
 
@@ -22,7 +23,7 @@ Ten CPU scheduling algorithms on one timeline. Edit the processes and see at onc
 
 - **Timeline:** choose an algorithm, edit the process table, press Play or drag across the timeline.
 - **Compare:** the same processes under all ten algorithms.
-- **Workspace menu:** each member keeps separate processes, algorithm and quantum. Workspaces are saved in that browser only; there is no login and nothing syncs between devices.
+- **Names at the top:** choose Usman, Rayyan or Ashar to open that member's algorithms. Each member keeps separate processes, algorithm and quantum. Workspaces are saved in that browser only; there is no login and nothing syncs between devices.
 - **Offline:** open the live app once, then install it from Chrome or Edge.
 
 Run locally with `python -m http.server 8000 -d web`. Run the tests with `node tests/test.js`.

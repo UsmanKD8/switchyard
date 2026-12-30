@@ -2,11 +2,11 @@
    Owner: Rayyan Asif (25SP-004-AI) */
 window.Content = {
   TEAM: [
-    { id: "25SP-011-AI", name: "Muhammad Usman Farooqi", part: "Part 1: Scheduling engine", files: "engine.js, tests/test.js",
+    { id: "25SP-011-AI", name: "Muhammad Usman Farooqi", short: "Usman", algorithms: ["SJF", "SRTF"], part: "Part 1: Scheduling engine", files: "engine.js, tests/test.js",
       did: ["The simulator that all ten algorithms share", "The reason given for every scheduling decision", "Automatic tests against a second simulator"] },
-    { id: "25SP-004-AI", name: "Rayyan Asif", part: "Part 2: Metrics and guide", files: "metrics.js, content.js",
+    { id: "25SP-004-AI", name: "Rayyan Asif", short: "Rayyan", algorithms: ["FCFS", "HRRN"], part: "Part 2: Metrics and guide", files: "metrics.js, content.js",
       did: ["Waiting, turnaround and response times", "Process states at any moment", "Comparison of all algorithms, samples and guide text"] },
-    { id: "25SP-015-AI", name: "Ashar Arshad", part: "Part 3: Interface", files: "index.html, style.css, app.js, sw.js",
+    { id: "25SP-015-AI", name: "Ashar Arshad", short: "Ashar", algorithms: ["LJF", "LRTF"], part: "Part 3: Interface", files: "index.html, style.css, app.js, sw.js",
       did: ["The timeline board and playback", "The process table, compare and guide pages", "Saved workspaces, phone layout and offline use"] },
   ],
   // [arrival, burst, priority]

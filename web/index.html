@@ -15,7 +15,7 @@
 <header class="top">
   <a class="brand" href="#board"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 23h26M3 23h8L21 9h8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/><circle cx="11" cy="23" r="3.6" fill="#ffb01f"/></svg>SwitchYard</a>
   <nav id="nav"><a href="#board">Timeline</a><a href="#compare">Compare</a><a href="#guide">Guide</a><a href="#team">Team</a></nav>
-  <label class="who">Workspace <select id="who"></select></label>
+  <div class="who" id="who" role="group" aria-label="Choose your name"></div>
 </header>
 
 <main>
@@ -23,7 +23,7 @@
     <aside class="routes" id="routes" aria-label="Algorithm"></aside>
     <div class="work">
       <div class="title">
-        <div><h1 id="algo-name"></h1><p id="algo-rule"></p></div>
+        <div><p class="owner" id="owner"></p><h1 id="algo-name"></h1><p id="algo-rule"></p></div>
         <label class="route-select">Algorithm <select id="algo-select"></select></label>
         <label id="quantum-box">Quantum <input id="quantum" type="number" min="1" max="20" inputmode="numeric"></label>
       </div>
@@ -60,7 +60,7 @@
     <h1>Compare all ten</h1>
     <p class="lead">The same processes under every algorithm. Select a row to open it on the timeline.</p>
     <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option></select></label></div>
-    <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th></tr></thead><tbody></tbody></table></div>
+    <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="by">By</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section id="page-guide" class="page wide"><h1>Guide</h1>
@@ -70,7 +70,7 @@
   <section id="page-team" class="page wide"><h1>Team</h1>
     <p class="lead">Operating Systems (CSC203) semester project.</p>
     <div class="team" id="team-list"></div>
-    <p class="note">Each member's workspace keeps its own processes, algorithm and quantum. Workspaces are saved in this browser only, without a login.</p></section>
+    <p class="note">Choose a name at the top to open that member's workspace. It keeps its own processes, algorithm and quantum. Workspaces are saved in this browser only, without a login.</p></section>
 </main>
 <script src="js/engine.js"></script><script src="js/metrics.js"></script><script src="js/content.js"></script><script src="js/app.js"></script>
 </body>

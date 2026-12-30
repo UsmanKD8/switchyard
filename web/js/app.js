@@ -9,8 +9,11 @@
   const $ = (id) => document.getElementById(id);
   const color = (pid) => COLORS[(pid - 1) % COLORS.length];
   const tag = (pid) => `<span class="tag" style="--c:${color(pid)}">P${pid}</span>`;
-  const list = Object.values(ALGORITHMS), families = [...new Set(list.map((a) => a.family))];
+  const list = Object.values(ALGORITHMS);
+  const ownerOf = (key) => TEAM.find((m) => m.algorithms.includes(key));
+  const shared = list.filter((a) => !ownerOf(a.key)).map((a) => a.key);
 
+  let me;                       // the member whose name is selected
   let ws;                       // current workspace: { rows: [{arrival, burst, priority}], algorithm, quantum }
   let procs, quantum, result, summary;   // latest valid simulation
   let time = 0, timer = null;
@@ -18,19 +21,24 @@
   /* ---------- workspaces, saved in this browser ---------- */
   const toRows = (a) => a.map(([arrival, burst, priority]) => ({ arrival, burst, priority }));
   const store = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
-  const save = (id = $("who").value) => { try { localStorage.setItem(STORE, JSON.stringify({ ...store(), current: id, [id]: ws })); } catch { /* storage blocked */ } };
+  const save = (id = me.id) => { try { localStorage.setItem(STORE, JSON.stringify({ ...store(), current: id, [id]: ws })); } catch { /* storage blocked */ } };
   const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
   const FIELDS = { arrival: ["Arrival", 0, MAX_TIME], burst: ["Burst", 1, MAX_BURST], priority: ["Priority", 0, 99] };
   const okField = (k, v) => whole(v, FIELDS[k][1], FIELDS[k][2]);
   const okSaved = (w) => w && whole(w.quantum, 1, 20) && Array.isArray(w.rows) && w.rows.length > 0 && w.rows.length <= MAX &&
     w.rows.every((r) => r && Object.keys(FIELDS).every((k) => okField(k, r[k])));
 
-  function open(id) {
+  /** Choosing a name (own = true) always lands on one of that member's algorithms. */
+  function open(id, own) {
     const saved = store()[id], i = TEAM.findIndex((m) => m.id === id);
-    const start = ["RR", "SRTF", "PP"][i];
+    me = TEAM[i];
+    const start = me.algorithms[0];
     // An algorithm saved by an older version may no longer exist: keep the processes, change only that.
     ws = okSaved(saved) ? { ...saved, algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start } : { rows: toRows(Object.values(SAMPLES)[i]), algorithm: start, quantum: 2 };
-    $("who").value = id;
+    if (own && !me.algorithms.includes(ws.algorithm)) ws.algorithm = start;
+    document.body.dataset.member = me.short.toLowerCase();
+    document.querySelectorAll("#who button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
+    drawGuide();
     drawInputs(); update();
   }
 
@@ -40,9 +48,10 @@
     const a = ALGORITHMS[ws.algorithm];
     $("algo-name").textContent = a.name;
     $("algo-rule").textContent = GUIDE[a.key][0];
-    $("algo-select").value = a.key;
+    drawRoutes();
+    const owner = ownerOf(a.key);
+    $("owner").textContent = owner ? `${owner.name}, ${owner.id}` : `Team algorithm, opened by ${me.name}`;
     $("quantum-box").hidden = !a.uses.includes("quantum");
-    document.querySelectorAll("#routes button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.key === a.key));
     const bad = check();
     $("problem").textContent = bad;
     if (bad) return;
@@ -141,11 +150,29 @@
   const setRows = (rows) => { ws.rows = rows; drawInputs(); update(); };
   const setAlgorithm = (key) => { ws.algorithm = key; drawInputs(); update(); };
 
+  /* ---------- algorithms by member ---------- */
+  /** The chosen member first, then the shared ones, then the other members. */
+  const groups = () => [me, { name: "Team", algorithms: shared }, ...TEAM.filter((m) => m !== me)];
+  function drawRoutes() {
+    const other = ownerOf(ws.algorithm);
+    const visible = groups().filter((g) => g === me || g.algorithms === shared || g === other);   // another member's only while it is open
+    $("routes").innerHTML = visible.map((g) => `<h2>${g.name}</h2>` + g.algorithms.map((k) =>
+      `<button data-key="${k}" aria-pressed="${k === ws.algorithm}">${ALGORITHMS[k].name}</button>`).join("")).join("");
+    $("algo-select").innerHTML = visible.map((g) => `<optgroup label="${g.name}">${g.algorithms.map((k) => `<option value="${k}">${ALGORITHMS[k].name}</option>`).join("")}</optgroup>`).join("");
+    $("algo-select").value = ws.algorithm;
+  }
+  function drawGuide() {
+    $("guide-list").innerHTML = groups().map((g) => `<div class="guide-group"><h2>${g.name}</h2>${g.algorithms.map((k) => {
+      const [rule, good, bad] = GUIDE[k];
+      return `<article class="entry"><div><h3>${ALGORITHMS[k].name}</h3><button data-key="${k}">Open on timeline</button></div><p><strong>Rule</strong>${rule}</p><p><strong>Good</strong>${good}</p><p><strong>Watch out</strong>${bad}</p></article>`;
+    }).join("")}</div>`).join("");
+  }
+
   /* ---------- compare ---------- */
   function drawRanking() {
     const by = $("sort").value, all = compareAll(procs, quantum).sort((a, b) => a.s[by] - b.s[by] || a.s.avgWT - b.s.avgWT);
     const longest = Math.max(...all.map((x) => x.r.end)), least = all[0].s[by], f = (x) => x.toFixed(2);
-    $("ranking").tBodies[0].innerHTML = all.map(({ key, r, s }) => `<tr data-key="${key}" class="${s[by] === least ? "best" : ""}"><td><button>${ALGORITHMS[key].name}</button></td>
+    $("ranking").tBodies[0].innerHTML = all.map(({ key, r, s }) => `<tr data-key="${key}" class="${s[by] === least ? "best" : ""}"><td><button>${ALGORITHMS[key].name}</button></td><td class="by">${me.algorithms.includes(key) ? `<b>${me.short}</b>` : ownerOf(key)?.short ?? "Team"}</td>
       <td><div class="strip">${r.segments.filter((g) => g.pid).map((g) => `<i style="left:${(100 * g.start) / longest}%;width:${(100 * (g.end - g.start)) / longest}%;--c:${color(g.pid)}"></i>`).join("")}</div></td>
       <td>${f(s.avgWT)}</td><td>${f(s.avgTAT)}</td><td>${f(s.avgRT)}</td><td>${s.switches}</td></tr>`).join("");
   }
@@ -160,17 +187,15 @@
     scrollTo(0, 0);
   }
 
-  $("who").innerHTML = TEAM.map((m) => `<option value="${m.id}">${m.name}</option>`).join("");
-  $("routes").innerHTML = families.map((f) => `<h2>${f}</h2>` + list.filter((a) => a.family === f).map((a) => `<button data-key="${a.key}">${a.name}</button>`).join("")).join("");
-  $("algo-select").innerHTML = families.map((f) => `<optgroup label="${f}">${list.filter((a) => a.family === f).map((a) => `<option value="${a.key}">${a.name}</option>`).join("")}</optgroup>`).join("");
+  $("who").innerHTML = TEAM.map((m) => `<button data-id="${m.id}">${m.short}</button>`).join("");
   $("sample").innerHTML += Object.keys(SAMPLES).map((s) => `<option>${s}</option>`).join("");
-  $("guide-list").innerHTML = families.map((f) => `<div class="guide-group"><h2>${f}</h2>${list.filter((a) => a.family === f).map((a) => {
-    const [rule, good, bad] = GUIDE[a.key];
-    return `<article class="entry"><div><h3>${a.name}</h3><button data-key="${a.key}">Open on timeline</button></div><p><strong>Rule</strong>${rule}</p><p><strong>Good</strong>${good}</p><p><strong>Watch out</strong>${bad}</p></article>`;
-  }).join("")}</div>`).join("");
-  $("team-list").innerHTML = TEAM.map((m) => `<article class="panel"><h2>${m.name}</h2><div>${m.id}</div><ul>${m.did.map((d) => `<li>${d}</li>`).join("")}</ul><strong>${m.part}</strong><br><small>${m.files}</small></article>`).join("");
+  $("team-list").innerHTML = TEAM.map((m) => `<article class="panel"><h2>${m.name}</h2><div>${m.id}</div><p class="own">${m.algorithms.map((k) => `<button data-key="${k}" data-member="${m.id}">${ALGORITHMS[k].name}</button>`).join("")}</p><ul>${m.did.map((d) => `<li>${d}</li>`).join("")}</ul><strong>${m.part}</strong><br><small>${m.files}</small></article>`).join("");
 
-  $("who").onchange = (e) => open(e.target.value);
+  $("who").onclick = (e) => { if (e.target.dataset.id) { open(e.target.dataset.id, true); if (location.hash === "#team") location.hash = "board"; } };
+  $("team-list").onclick = (e) => {
+    const { key, member } = e.target.dataset;
+    if (key) { open(member); setAlgorithm(key); location.hash = "board"; }
+  };
   $("algo-select").onchange = (e) => setAlgorithm(e.target.value);
   $("sort").onchange = drawRanking;
   for (const id of ["routes", "guide-list", "ranking"]) $(id).addEventListener("click", (e) => {

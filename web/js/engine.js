@@ -12,16 +12,16 @@
   const ratio = (p, c) => (waited(p, c) + p.burst) / p.burst;
 
   const ALGORITHMS = {
-    FCFS: { name: "First Come First Served", family: "Order and length", score: (p) => p.arrival, why: (p) => `it arrived first, at ${p.arrival}` },
-    SJF: { name: "Shortest Job First", family: "Order and length", score: (p) => p.burst, why: (p) => `it has the shortest burst, ${p.burst}` },
-    SRTF: { name: "Shortest Remaining Time First", family: "Order and length", preemptive: true, score: (p, c) => c.left[p.pid], why: (p, c) => `it has the least time left, ${c.left[p.pid]}` },
-    LJF: { name: "Longest Job First", family: "Order and length", score: (p) => -p.burst, why: (p) => `it has the longest burst, ${p.burst}` },
-    LRTF: { name: "Longest Remaining Time First", family: "Order and length", preemptive: true, score: (p, c) => -c.left[p.pid], why: (p, c) => `it has the most time left, ${c.left[p.pid]}` },
-    HRRN: { name: "Highest Response Ratio Next", family: "Order and length", score: (p, c) => -ratio(p, c), why: (p, c) => `its response ratio is highest, ${ratio(p, c).toFixed(2)}` },
-    PNP: { name: "Priority, non-preemptive", family: "Priority", uses: ["priority"], score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
-    PP: { name: "Priority, preemptive", family: "Priority", uses: ["priority"], preemptive: true, score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
-    RR: { name: "Round Robin", family: "Time sharing", uses: ["quantum"], fifo: true, score: () => 0, slice: (p, c) => c.q, why: () => "it is at the front of the queue" },
-    LOTTERY: { name: "Lottery", family: "Time sharing", uses: ["quantum", "priority"], slice: (p, c) => c.q,
+    FCFS: { name: "First Come First Served", score: (p) => p.arrival, why: (p) => `it arrived first, at ${p.arrival}` },
+    SJF: { name: "Shortest Job First", score: (p) => p.burst, why: (p) => `it has the shortest burst, ${p.burst}` },
+    SRTF: { name: "Shortest Remaining Time First", preemptive: true, score: (p, c) => c.left[p.pid], why: (p, c) => `it has the least time left, ${c.left[p.pid]}` },
+    LJF: { name: "Longest Job First", score: (p) => -p.burst, why: (p) => `it has the longest burst, ${p.burst}` },
+    LRTF: { name: "Longest Remaining Time First", preemptive: true, score: (p, c) => -c.left[p.pid], why: (p, c) => `it has the most time left, ${c.left[p.pid]}` },
+    HRRN: { name: "Highest Response Ratio Next", score: (p, c) => -ratio(p, c), why: (p, c) => `its response ratio is highest, ${ratio(p, c).toFixed(2)}` },
+    PNP: { name: "Priority, non-preemptive", uses: ["priority"], score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
+    PP: { name: "Priority, preemptive", uses: ["priority"], preemptive: true, score: (p) => p.priority, why: (p) => `it has the best priority, ${p.priority}` },
+    RR: { name: "Round Robin", uses: ["quantum"], fifo: true, score: () => 0, slice: (p, c) => c.q, why: () => "it is at the front of the queue" },
+    LOTTERY: { name: "Lottery", uses: ["quantum", "priority"], slice: (p, c) => c.q,
       pick(ready, c) {
         let n = Math.floor(c.random() * ready.reduce((s, p) => s + weight(p), 0));
         return ready.find((p) => (n -= weight(p)) < 0);
