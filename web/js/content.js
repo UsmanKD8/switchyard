@@ -1,4 +1,4 @@
-/* SwitchYard - PART 2: TEAM AND GUIDE TEXT
+/* SwitchYard - PART 2: TEAM, SAMPLES AND GUIDE TEXT
    Owner: Rayyan Asif (25SP-004-AI) */
 window.Content = {
   TEAM: [
@@ -9,6 +9,12 @@ window.Content = {
     { id: "25SP-015-AI", name: "Ashar Arshad", short: "Ashar", algorithms: ["LJF", "LRTF", "LOTTERY"], part: "Part 3: Interface", files: "index.html, style.css, app.js, sw.js",
       did: ["The timeline board and playback", "The process table, compare and guide pages", "Saved workspaces, phone layout and offline use"] },
   ],
+  // [name, arrival, burst, priority]
+  SAMPLES: {
+    "Home computer": [["Chrome", 0, 5, 2], ["WhatsApp", 1, 3, 1], ["Video export", 2, 8, 2], ["Video call", 3, 6, 1], ["Music", 4, 4, 2]],
+    "Office server": [["Backup", 0, 14, 2], ["Email", 1, 2, 1], ["Photo upload", 2, 3, 2], ["Alarm", 3, 1, 1], ["Chat", 4, 2, 2]],
+    "Print room": [["Print job 1", 2, 3, 2], ["Print job 2", 4, 4, 1], ["Scan", 14, 2, 2], ["Report", 15, 5, 1]],
+  },
   GUIDE: {
     FCFS: ["Run processes in the order they arrive, each to the end.", "Simple and nobody is skipped.", "One long job makes every short job behind it wait (the convoy effect)."],
     SJF: ["When the CPU is free, run the shortest job waiting.", "Low average waiting time.", "Burst times must be known, and long jobs can starve."],

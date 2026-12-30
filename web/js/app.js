@@ -3,7 +3,7 @@
    Every edit is simulated again at once; there is no separate "run" step. */
 (function () {
   "use strict";
-  const { ALGORITHMS, run } = window.Engine, { summarize, stateAt, compareAll } = window.Metrics, { TEAM, GUIDE } = window.Content;
+  const { ALGORITHMS, run } = window.Engine, { summarize, stateAt, compareAll } = window.Metrics, { TEAM, SAMPLES, GUIDE } = window.Content;
   const COLORS = ["#0b6b8f", "#b8480f", "#2f7a3a", "#7a3fa6", "#b3275c", "#7d5f00", "#1f5fbf", "#8a3b2a", "#00736b", "#5a5f13", "#a02c9a", "#44546a"];
   const MAX = 12, MAX_BURST = 60, MAX_TIME = 200, LABEL = 118, STORE = "switchyard.workspaces";
   const $ = (id) => document.getElementById(id);
@@ -21,9 +21,9 @@
 
   /* ---------- workspaces, saved in this browser ---------- */
   const blank = () => ({ name: "", arrival: null, burst: null, priority: null });
-  // Example data that earlier versions filled in (arrival-burst). It is dropped; anything a user typed is kept.
+  // Example data that earlier versions filled in (arrival-burst). It had no names, and is dropped; anything a user typed is kept.
   const OLD_EXAMPLES = ["0-5 1-3 2-8 3-6 4-4", "0-14 1-2 2-3 3-1 4-2", "2-3 4-4 14-2 15-5", "0-6 0-8 0-7 0-3"];
-  const isExample = (rows) => OLD_EXAMPLES.includes(rows.map((r) => `${r.arrival}-${r.burst}`).join(" "));
+  const isExample = (rows) => rows.every((r) => !r.name) && OLD_EXAMPLES.includes(rows.map((r) => `${r.arrival}-${r.burst}`).join(" "));
   const store = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
   const save = (id = me.id) => { try { localStorage.setItem(STORE, JSON.stringify({ ...store(), current: id, [id]: ws })); } catch { /* storage blocked */ } };
   const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
@@ -85,7 +85,7 @@
     let first = "", missing = "";
     document.querySelectorAll("#procs tbody [data-field]:not([data-field=name])").forEach((el) => {
       const i = +el.dataset.row, k = el.dataset.field, v = ws.rows[i][k], ok = v === null || okField(k, v);
-      if (v === null) missing = "Fill in every box to see the timeline. A process name is optional.";
+      if (v === null) missing = "Fill in every box, or load a sample, to see the timeline. A process name is optional.";
       el.classList.toggle("bad", !ok);
       if (!ok) first ||= `P${i + 1}: ${FIELDS[k][0].toLowerCase()} must be a whole number from ${FIELDS[k][1]} to ${FIELDS[k][2]}.`;
     });
@@ -228,6 +228,15 @@
   };
   $("add").onclick = addRow;
   $("procs").addEventListener("keydown", (e) => { if (e.key === "Enter" && +e.target.dataset.row === ws.rows.length - 1) addRow(); });
+  $("sample").innerHTML += Object.keys(SAMPLES).map((s) => `<option>${s}</option>`).join("");
+  $("sample").onchange = (e) => {
+    const rows = SAMPLES[e.target.value].map(([name, arrival, burst, priority]) => ({ name, arrival, burst, priority }));
+    e.target.value = "";
+    const typed = ws.rows.some((r) => r.name || r.arrival !== null || r.burst !== null);
+    const isSample = Object.values(SAMPLES).some((s) => JSON.stringify(s) === JSON.stringify(ws.rows.map((r) => [r.name, r.arrival, r.burst, r.priority])));
+    if (typed && !isSample && !confirm("Replace the processes you entered with this sample?")) return;
+    setRows(rows);
+  };
   $("clear").onclick = () => { result = null; setRows([blank()]); };
   $("play").onclick = play;
   $("back").onclick = () => { stop(); seek(time - 1); };
