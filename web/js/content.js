@@ -3,7 +3,7 @@
 window.Content = {
   TEAM: [
     { id: "25SP-011-AI", name: "Muhammad Usman Farooqi", part: "Part 1: Scheduling engine", files: "engine.js, tests/test.js",
-      did: ["The simulator that all sixteen algorithms share", "The reason given for every scheduling decision", "Automatic tests against a second simulator"] },
+      did: ["The simulator that all ten algorithms share", "The reason given for every scheduling decision", "Automatic tests against a second simulator"] },
     { id: "25SP-004-AI", name: "Rayyan Asif", part: "Part 2: Metrics and guide", files: "metrics.js, content.js",
       did: ["Waiting, turnaround and response times", "Process states at any moment", "Comparison of all algorithms, samples and guide text"] },
     { id: "25SP-015-AI", name: "Ashar Arshad", part: "Part 3: Interface", files: "index.html, style.css, app.js, sw.js",
@@ -25,13 +25,7 @@ window.Content = {
     HRRN: ["Run the job with the highest (waiting + burst) / burst.", "Favours short jobs, but waiting raises the ratio, so nobody starves.", "The ratio must be recalculated at every decision, and it cannot interrupt a running job."],
     PNP: ["When the CPU is free, run the job with the lowest priority number.", "Important work goes first.", "An urgent arrival still waits for the running job, and low priority can starve."],
     PP: ["Always run the lowest priority number, interrupting if needed.", "Urgent work starts at once.", "Low-priority jobs can starve."],
-    AGING: ["Priority scheduling, but every 5 units spent waiting improves a job's priority by 1.", "Fixes starvation while keeping priorities.", "The aging rate has to be tuned."],
-    EDF: ["Always run the job whose deadline is nearest.", "On one CPU it meets every deadline whenever that is possible.", "When overloaded, many deadlines can be missed together."],
     RR: ["Each job gets one time quantum, then goes to the back of the queue.", "Fair, and every job responds quickly.", "A small quantum causes many switches; a large one behaves like FCFS."],
     LOTTERY: ["Draw a ticket for every turn. A job holds 10 minus its priority, at least 1.", "Shares the CPU in proportion, and nobody starves.", "Random, so shares are only right on average. Here the draw is fixed so a run can be repeated."],
-    STRIDE: ["Run the job with the lowest pass value; using the CPU raises it, more slowly for heavier jobs.", "Exact proportional shares with no randomness.", "Every job needs its own running total."],
-    CFS: ["Run the job with the lowest virtual runtime. Heavier jobs get longer turns.", "The idea behind Linux's fair scheduler from 2007 to 2023.", "This is a teaching version: no sleeping tasks, groups or multiple cores."],
-    MLQ: ["Three fixed queues by priority: 0-1 System, 2-3 Interactive, 4 and up Batch. A higher queue always goes first.", "Each kind of work gets a suitable rule.", "Jobs never move between queues, so Batch can starve."],
-    MLFQ: ["Everyone starts in the top queue. Using a full turn moves a job down to longer turns.", "Short jobs finish quickly without knowing burst times.", "Long jobs can starve at the bottom unless they are moved back up, which this version does not do."],
   },
 };

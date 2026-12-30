@@ -11,23 +11,25 @@
   const tag = (pid) => `<span class="tag" style="--c:${color(pid)}">P${pid}</span>`;
   const list = Object.values(ALGORITHMS), families = [...new Set(list.map((a) => a.family))];
 
-  let ws;                       // current workspace: { rows: [{arrival, burst, priority, deadline}], algorithm, quantum }
+  let ws;                       // current workspace: { rows: [{arrival, burst, priority}], algorithm, quantum }
   let procs, quantum, result, summary;   // latest valid simulation
   let time = 0, timer = null;
 
   /* ---------- workspaces, saved in this browser ---------- */
-  const toRows = (a) => a.map(([arrival, burst, priority]) => ({ arrival, burst, priority, deadline: null }));
+  const toRows = (a) => a.map(([arrival, burst, priority]) => ({ arrival, burst, priority }));
   const store = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
   const save = (id = $("who").value) => { try { localStorage.setItem(STORE, JSON.stringify({ ...store(), current: id, [id]: ws })); } catch { /* storage blocked */ } };
   const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
-  const FIELDS = { arrival: ["Arrival", 0, MAX_TIME], burst: ["Burst", 1, MAX_BURST], priority: ["Priority", 0, 99], deadline: ["Deadline", 1, 9999] };
-  const okField = (k, v) => (k === "deadline" && v === null) || whole(v, FIELDS[k][1], FIELDS[k][2]);
-  const okSaved = (w) => w && ALGORITHMS[w.algorithm] && whole(w.quantum, 1, 20) && Array.isArray(w.rows) && w.rows.length > 0 && w.rows.length <= MAX &&
+  const FIELDS = { arrival: ["Arrival", 0, MAX_TIME], burst: ["Burst", 1, MAX_BURST], priority: ["Priority", 0, 99] };
+  const okField = (k, v) => whole(v, FIELDS[k][1], FIELDS[k][2]);
+  const okSaved = (w) => w && whole(w.quantum, 1, 20) && Array.isArray(w.rows) && w.rows.length > 0 && w.rows.length <= MAX &&
     w.rows.every((r) => r && Object.keys(FIELDS).every((k) => okField(k, r[k])));
 
   function open(id) {
     const saved = store()[id], i = TEAM.findIndex((m) => m.id === id);
-    ws = okSaved(saved) ? saved : { rows: toRows(Object.values(SAMPLES)[i]), algorithm: ["RR", "SRTF", "PP"][i], quantum: 2 };
+    const start = ["RR", "SRTF", "PP"][i];
+    // An algorithm saved by an older version may no longer exist: keep the processes, change only that.
+    ws = okSaved(saved) ? { ...saved, algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start } : { rows: toRows(Object.values(SAMPLES)[i]), algorithm: start, quantum: 2 };
     $("who").value = id;
     drawInputs(); update();
   }
@@ -45,13 +47,12 @@
     $("problem").textContent = bad;
     if (bad) return;
     save();
-    procs = ws.rows.map((r, i) => ({ pid: i + 1, ...r, deadline: r.deadline ?? r.arrival + 3 * r.burst }));
+    procs = ws.rows.map((r, i) => ({ pid: i + 1, ...r }));
     quantum = ws.quantum;
     result = run(a.key, procs, quantum);
     summary = summarize(procs, result);
     const s = summary, figures = [["Average waiting", s.avgWT.toFixed(2)], ["Average turnaround", s.avgTAT.toFixed(2)], ["Average response", s.avgRT.toFixed(2)],
       ["CPU busy", Math.round(s.cpu) + "%"], ["Switches", s.switches]];
-    if (a.uses.includes("deadline")) figures.push(["Missed deadlines", s.late]);
     $("figures").innerHTML = figures.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
     drawLanes(); drawResults();
     $("scrub").max = result.end;
@@ -117,7 +118,7 @@
   }
 
   /* ---------- process table: inputs and results in the same row ---------- */
-  function columns() { return ["arrival", "burst", ...["priority", "deadline"].filter((k) => ALGORITHMS[ws.algorithm].uses.includes(k))]; }
+  function columns() { return ["arrival", "burst", ...(ALGORITHMS[ws.algorithm].uses.includes("priority") ? ["priority"] : [])]; }
   function drawInputs() {
     $("quantum").value = ws.quantum ?? "";
     const cols = columns();
@@ -129,13 +130,10 @@
     $("add").disabled = ws.rows.length >= MAX;
   }
   function drawResults() {
-    const cols = columns(), dl = cols.includes("deadline");
+    const cols = columns();
     summary.rows.forEach((r, i) => {
       const tr = $("procs").tBodies[0].rows[i], cells = tr.querySelectorAll(".r");
       [r.finish, r.tat, r.wt, r.rt].forEach((v, k) => (cells[k].textContent = v));
-      cells[0].classList.toggle("late", dl && r.late);
-      const input = tr.querySelector("[data-field=deadline]");
-      if (input) input.placeholder = r.deadline;
     });
     const f = (x) => x.toFixed(2);
     $("procs").tFoot.innerHTML = `<tr><td colspan="${cols.length + 2}">Average</td><td>${f(summary.avgTAT)}</td><td>${f(summary.avgWT)}</td><td>${f(summary.avgRT)}</td><td colspan="2"></td></tr>`;
@@ -149,7 +147,7 @@
     const longest = Math.max(...all.map((x) => x.r.end)), least = all[0].s[by], f = (x) => x.toFixed(2);
     $("ranking").tBodies[0].innerHTML = all.map(({ key, r, s }) => `<tr data-key="${key}" class="${s[by] === least ? "best" : ""}"><td><button>${ALGORITHMS[key].name}</button></td>
       <td><div class="strip">${r.segments.filter((g) => g.pid).map((g) => `<i style="left:${(100 * g.start) / longest}%;width:${(100 * (g.end - g.start)) / longest}%;--c:${color(g.pid)}"></i>`).join("")}</div></td>
-      <td>${f(s.avgWT)}</td><td>${f(s.avgTAT)}</td><td>${f(s.avgRT)}</td><td>${s.switches}</td><td>${s.late}</td></tr>`).join("");
+      <td>${f(s.avgWT)}</td><td>${f(s.avgTAT)}</td><td>${f(s.avgRT)}</td><td>${s.switches}</td></tr>`).join("");
   }
 
   /* ---------- pages ---------- */
@@ -187,7 +185,7 @@
     update();
   });
   $("procs").addEventListener("click", (e) => { const i = e.target.dataset.remove; if (i !== undefined) setRows(ws.rows.filter((_, k) => k !== +i)); });
-  $("add").onclick = () => setRows([...ws.rows, { arrival: Math.min(MAX_TIME, Math.max(0, ...ws.rows.map((r) => r.arrival || 0)) + 1), burst: 3, priority: 2, deadline: null }]);
+  $("add").onclick = () => setRows([...ws.rows, { arrival: Math.min(MAX_TIME, Math.max(0, ...ws.rows.map((r) => r.arrival || 0)) + 1), burst: 3, priority: 2 }]);
   $("sample").onchange = (e) => { if (e.target.value) setRows(toRows(SAMPLES[e.target.value])); e.target.value = ""; };
   $("random").onclick = () => {
     const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SwitchYard: CPU scheduling simulator</title>
-<meta name="description" content="Sixteen CPU scheduling algorithms on one timeline. Edit the processes and see who runs, who waits and why.">
+<meta name="description" content="Ten CPU scheduling algorithms on one timeline. Edit the processes and see who runs, who waits and why.">
 <meta name="theme-color" content="#12343b">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -57,10 +57,10 @@
   </section>
 
   <section id="page-compare" class="page wide">
-    <h1>Compare all sixteen</h1>
+    <h1>Compare all ten</h1>
     <p class="lead">The same processes under every algorithm. Select a row to open it on the timeline.</p>
-    <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option><option value="late">Missed deadlines</option></select></label></div>
-    <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th><th>Missed deadlines</th></tr></thead><tbody></tbody></table></div>
+    <div class="bar"><label>Sort by <select id="sort"><option value="avgWT">Average waiting time</option><option value="avgTAT">Average turnaround time</option><option value="avgRT">Average response time</option><option value="switches">Switches</option></select></label></div>
+    <div class="panel table-scroll"><table id="ranking"><thead><tr><th>Algorithm</th><th class="strip-col">CPU timeline</th><th>Waiting</th><th>Turnaround</th><th>Response</th><th>Switches</th></tr></thead><tbody></tbody></table></div>
   </section>
 
   <section id="page-guide" class="page wide"><h1>Guide</h1>

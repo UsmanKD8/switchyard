@@ -8,11 +8,11 @@
   function summarize(procs, r) {
     const rows = procs.map((p) => {
       const finish = r.finish[p.pid], tat = finish - p.arrival;
-      return { ...p, finish, tat, wt: tat - p.burst, rt: r.first[p.pid] - p.arrival, late: finish > (p.deadline ?? p.arrival + 3 * p.burst) };
+      return { ...p, finish, tat, wt: tat - p.burst, rt: r.first[p.pid] - p.arrival };
     });
     const n = rows.length, sum = (k) => rows.reduce((s, x) => s + x[k], 0);
     return { rows, n, sumWT: sum("wt"), sumTAT: sum("tat"), avgWT: sum("wt") / n, avgTAT: sum("tat") / n, avgRT: sum("rt") / n,
-      cpu: (100 * sum("burst")) / r.end, late: rows.filter((x) => x.late).length,
+      cpu: (100 * sum("burst")) / r.end,
       switches: r.segments.filter((s, i) => i && s.pid && r.segments[i - 1].pid).length };
   }
 
