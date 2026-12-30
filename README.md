@@ -22,7 +22,7 @@ Priority is an option for every algorithm: off, non-preemptive or preemptive. Pr
 
 ## Use
 
-- **Timeline:** choose an algorithm, enter your processes (name, arrival, burst) or load a sample, press Play or drag across the timeline.
+- **Timeline:** choose an algorithm, enter your processes (name, arrival, burst) or load a sample, press Play, drag the playhead, or drag the clips themselves: a clip moves its arrival, its right edge changes its burst.
 - **Compare:** the same processes under all eight algorithms.
 - **Names at the top:** choose Usman, Rayyan or Ashar to open that member's algorithms. Each member keeps separate processes, algorithm and quantum. Workspaces are saved in that browser only; there is no login and nothing syncs between devices.
 - **Offline:** open the live app once, then install it from Chrome or Edge.

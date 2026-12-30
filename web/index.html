@@ -20,37 +20,48 @@
 
 <main>
   <section id="page-board" class="page">
-    <div class="work">
+    <div class="tools">
       <div class="routes" id="routes" role="group" aria-label="Algorithm"></div>
-      <div class="title">
-        <div><p class="owner" id="owner"></p><h1 id="algo-name"></h1><p id="algo-rule"></p></div>
-        <label>Priority <select class="priority"></select></label>
-        <label id="quantum-box">Quantum <input id="quantum" type="number" min="1" max="20" inputmode="numeric"></label>
-      </div>
+      <label>Priority <select class="priority"></select></label>
+      <label id="quantum-box">Quantum <input id="quantum" type="number" min="1" max="20" inputmode="numeric"></label>
+    </div>
 
-      <div class="panel">
-        <div class="bar"><h2>Your processes</h2><select id="sample" aria-label="Load a sample"><option value="">Load a sample</option></select><button id="clear">Clear all</button><button id="add" class="primary">Add process</button></div>
+    <div class="studio">
+      <section class="bin" aria-label="Processes">
+        <div class="bar"><h2>Processes</h2><select id="sample" aria-label="Load a sample"><option value="">Load a sample</option></select><button id="clear">Clear</button></div>
+        <div class="table-scroll"><table id="procs"><thead></thead><tbody></tbody></table></div>
+        <button id="add">Add process</button>
         <p id="problem" role="status"></p>
-        <div class="table-scroll"><table id="procs"><thead></thead><tbody></tbody><tfoot></tfoot></table></div>
-      </div>
+      </section>
 
-      <div class="panel result">
-        <dl class="figures" id="figures"></dl>
-        <div class="lanes-scroll"><div class="lanes" id="lanes"></div></div>
-        <div class="legend"><span><i class="k-run"></i>On the CPU</span><span><i class="k-wait"></i>Waiting</span><span>Drag across the timeline to move through time.</span></div>
-      </div>
+      <section class="monitor">
+        <div class="title"><h1 id="algo-name"></h1><p class="owner" id="owner"></p><p id="algo-rule"></p></div>
+        <div class="screen" id="screen"><strong id="on-cpu"></strong><span id="on-cpu-left"></span><div class="progress"><i id="progress"></i></div></div>
+      </section>
 
-      <div class="now panel result">
-        <div class="transport">
-          <button id="play" class="primary">Play</button>
-          <button id="back" aria-label="One unit back">&#8592;</button>
-          <input id="scrub" type="range" min="0" value="0" aria-label="Time">
-          <button id="forward" aria-label="One unit forward">&#8594;</button>
-          <output id="clock"></output>
-        </div>
-        <div class="signals"><div><h2>On the CPU</h2><div id="on-cpu"></div></div><div><h2>Ready</h2><div id="ready"></div></div>
-          <div class="reason"><h2>Why</h2><ul id="why"></ul></div></div>
+      <section class="inspector">
+        <h2>Why</h2><ul id="why"></ul>
+        <h2>Ready queue</h2><div id="ready"></div>
+      </section>
+    </div>
+
+    <section class="editor" aria-label="Timeline">
+      <div class="transport">
+        <button id="start" aria-label="Go to start"><svg viewBox="0 0 20 20"><path d="M4 4h2v12H4zM16 4v12L7 10z"/></svg></button>
+        <button id="back" aria-label="One unit back"><svg viewBox="0 0 20 20"><path d="M14 4v12L5 10z"/></svg></button>
+        <button id="play" class="primary" aria-label="Play"></button>
+        <button id="forward" aria-label="One unit forward"><svg viewBox="0 0 20 20"><path d="M6 4v12l9-6z"/></svg></button>
+        <button id="end" aria-label="Go to end"><svg viewBox="0 0 20 20"><path d="M14 4h2v12h-2zM4 4v12l9-6z"/></svg></button>
+        <output id="clock"></output>
+        <p class="hint">Drag a clip to change its arrival. Drag its right edge to change its burst.</p>
+        <label class="zoom">Zoom <input id="zoom" type="range" min="1" max="8" step="0.1" value="1"></label>
       </div>
+      <div class="tracks" id="tracks"></div>
+    </section>
+
+    <div class="report result">
+      <dl class="figures" id="figures"></dl>
+      <div class="table-scroll"><table id="results"><thead><tr><th>Process</th><th>Finish</th><th>Turnaround</th><th>Waiting</th><th>Response</th></tr></thead><tbody></tbody></table></div>
     </div>
   </section>
 

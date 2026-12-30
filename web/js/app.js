@@ -5,7 +5,7 @@
   "use strict";
   const { ALGORITHMS, run } = window.Engine, { summarize, stateAt, compareAll } = window.Metrics, { TEAM, SAMPLES, GUIDE } = window.Content;
   const COLORS = ["#0b6b8f", "#b8480f", "#2f7a3a", "#7a3fa6", "#b3275c", "#7d5f00", "#1f5fbf", "#8a3b2a", "#00736b", "#5a5f13", "#a02c9a", "#44546a"];
-  const MAX = 12, MAX_BURST = 60, MAX_TIME = 200, LABEL = 118, STORE = "switchyard.workspaces";
+  const MAX = 12, MAX_BURST = 60, MAX_TIME = 200, NAME = 28, STORE = "switchyard.workspaces";
   const $ = (id) => document.getElementById(id);
   const color = (pid) => COLORS[(pid - 1) % COLORS.length];
   const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -17,7 +17,9 @@
   let me;                       // the member whose name is selected
   let ws;                       // current workspace: { rows: [{name, arrival, burst, priority}], algorithm, quantum, priority }
   let procs, quantum, priority, result, summary;   // latest valid simulation
-  let time = 0, timer = null;
+  let time = 0, playing = 0;     // playhead position in units; playing holds the animation frame
+  let HEAD = 190;                // width of the track names; narrower on phones
+  let px = 20;                   // timeline scale: pixels per unit
 
   /* ---------- workspaces, saved in this browser ---------- */
   const blank = () => ({ name: "", arrival: null, burst: null, priority: null });
@@ -39,19 +41,20 @@
     const start = me.algorithms[0];
     // An algorithm saved by an older version may no longer exist: keep the processes, change only that.
     const before = { PNP: "non", PP: "pre" };   // priority used to be two separate algorithms
-    ws = okSaved(saved) ? { ...saved, rows: saved.rows.map((r) => ({ ...r, name: String(r.name ?? "").slice(0, 16) })), algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start,
+    ws = okSaved(saved) ? { ...saved, rows: saved.rows.map((r) => ({ ...r, name: String(r.name ?? "").slice(0, NAME) })), algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start,
       priority: PRIORITY[saved.priority] ? saved.priority : before[saved.algorithm] || "off" } : { rows: [blank()], algorithm: start, quantum: 2, priority: "off" };
     if (own && !me.algorithms.includes(ws.algorithm)) ws.algorithm = start;
     document.body.dataset.member = me.short.toLowerCase();
     document.querySelectorAll("#who button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
     drawGuide();
-    result = null;
+    result = null; time = 0;
     drawInputs(); update();
   }
 
   /* ---------- simulate and draw ---------- */
-  function update() {
-    stop();
+  /** live = true while a clip is being dragged: the scale and playhead stay where they are. */
+  function update(live) {
+    if (!live) stop();
     const a = ALGORITHMS[ws.algorithm];
     $("algo-name").textContent = a.name;
     $("algo-rule").textContent = GUIDE[a.key][0];
@@ -72,20 +75,20 @@
     const s = summary, figures = [["Average waiting", s.avgWT.toFixed(2)], ["Average turnaround", s.avgTAT.toFixed(2)], ["Average response", s.avgRT.toFixed(2)],
       ["CPU busy", Math.round(s.cpu) + "%"], ["Switches", s.switches]];
     $("figures").innerHTML = figures.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-    showResult(); drawLanes(); drawResults();
-    $("scrub").max = result.end;
-    seek(result.end);
+    if (!live) fit();
+    showResult(); drawTracks(); drawResults();
+    seek(time);
     if (location.hash === "#compare") drawRanking();
   }
 
-  /** The timeline and playback appear once there is something to show. */
-  function showResult() { document.querySelectorAll(".result, #ranking").forEach((el) => (el.hidden = !result)); $("no-data").hidden = !!result; }
+  /** Playback and results appear once there is something to show. */
+  function showResult() { document.querySelectorAll(".result, #ranking, .transport > *").forEach((el) => (el.hidden = !result)); $("no-data").hidden = !!result; if (!result) drawEmpty(); }
 
   function check() {
     let first = "", missing = "";
     document.querySelectorAll("#procs tbody [data-field]:not([data-field=name])").forEach((el) => {
       const i = +el.dataset.row, k = el.dataset.field, v = ws.rows[i][k], ok = v === null || okField(k, v);
-      if (v === null) missing = "Fill in every box, or load a sample, to see the timeline. A process name is optional.";
+      if (v === null) missing = "Fill in arrival and burst for every process, or load a sample.";
       el.classList.toggle("bad", !ok);
       if (!ok) first ||= `P${i + 1}: ${FIELDS[k][0].toLowerCase()} must be a whole number from ${FIELDS[k][1]} to ${FIELDS[k][2]}.`;
     });
@@ -94,74 +97,117 @@
     return { bad: first || (okQ ? "" : "Quantum must be a whole number from 1 to 20."), missing };
   }
 
-  const place = (start, end) => `left:${(100 * start) / result.end}%;width:${(100 * (end - start)) / result.end}%`;
-  function drawLanes() {
-    const end = result.end, label = (s) => (s.pid ? nameOf(s.pid) : "idle");
-    let html = `<b>CPU</b><div class="lane main">` + result.segments.map((s) =>
-      `<i class="${s.pid ? "" : "idle"}" style="${place(s.start, s.end)};--c:${color(s.pid)}" title="${label(s)}: ${s.start} to ${s.end}">${label(s)}</i>`).join("") + "</div>";
+  /* ---------- timeline editor ---------- */
+  const ICON = { play: '<svg viewBox="0 0 20 20"><path d="M5 3v14l12-7z"/></svg>', pause: '<svg viewBox="0 0 20 20"><path d="M4 3h4v14H4zM12 3h4v14h-4z"/></svg>' };
+  const fit = () => {
+    HEAD = innerWidth <= 900 ? 112 : 190;
+    px = Math.max(2, ($("tracks").clientWidth - HEAD - 36) / result.end) * +$("zoom").value;
+  };
+  const at = (start, end) => `left:${start * px}px;width:${(end - start) * px}px`;
+
+  function drawTracks() {
+    const end = result.end, step = [1, 2, 5, 10, 20, 50, 100, 200].find((n) => n * px >= 46) || 500;
+    let ticks = "";
+    for (let t = 0; t <= end; t += step) ticks += `<span style="left:${t * px}px">${t}</span>`;
+    const track = (cls, head, body, c) => `<div class="track ${cls}" style="--c:${c}"><div class="head">${head}</div><div class="line">${body}</div></div>`;
+    let html = track("ruler", "", ticks) + track("cpu", "<b>CPU</b><small>what runs</small>", result.segments.map((g) => g.pid
+      ? `<i class="clip" style="${at(g.start, g.end)};--c:${color(g.pid)}" title="${nameOf(g.pid)}: ${g.start} to ${g.end}"><span>${nameOf(g.pid)}</span></i>`
+      : `<i class="gap" style="${at(g.start, g.end)}"><span>idle</span></i>`).join(""));
     for (const p of procs) {
-      const mine = result.segments.filter((s) => s.pid === p.pid);
-      let from = p.arrival, bars = "";
-      for (const s of mine) {
-        if (s.start > from) bars += `<i class="wait" style="${place(from, s.start)}" title="${nameOf(p.pid)} waits: ${from} to ${s.start}"></i>`;
-        bars += `<i style="${place(s.start, s.end)}" title="${nameOf(p.pid)} runs: ${s.start} to ${s.end}"></i>`;
-        from = s.end;
-      }
-      html += `<b style="color:${color(p.pid)}" title="${nameOf(p.pid)}">${nameOf(p.pid)}</b><div class="lane" style="--c:${color(p.pid)}">${bars}</div>`;
+      const mine = result.segments.filter((g) => g.pid === p.pid);
+      let from = p.arrival, clips = "";
+      mine.forEach((g, i) => {
+        if (g.start > from) clips += `<i class="wait" style="${at(from, g.start)}"><span>waits ${g.start - from}</span></i>`;
+        clips += `<i class="clip" data-move="${p.pid}" style="${at(g.start, g.end)}" title="${nameOf(p.pid)}: ${g.start} to ${g.end}"><span>${nameOf(p.pid)}</span><em>${g.end - g.start}</em>${i === mine.length - 1 ? `<u data-trim="${p.pid}"></u>` : ""}</i>`;
+        from = g.end;
+      });
+      clips += `<s data-move="${p.pid}" style="left:${p.arrival * px}px" title="${nameOf(p.pid)} arrives at ${p.arrival}"></s>`;
+      html += track("", `<b title="${nameOf(p.pid)}">${nameOf(p.pid)}</b><small id="state-${p.pid}"></small>`, clips, color(p.pid));
     }
-    const step = [1, 2, 5, 10, 20, 50, 100].find((n) => end / n <= 26) || 200;
-    let axis = "";
-    for (let t = 0; t <= end; t += step) if (t === 0 || end - t >= step * 0.7 || t === end) axis += `<span style="left:${(100 * t) / end}%">${t}</span>`;
-    if (end % step) axis += `<span style="left:100%">${end}</span>`;
-    $("lanes").innerHTML = html + `<b></b><div class="axis" id="axis">${axis}</div><div class="rest" id="rest"></div>`;
-    $("lanes").style.minWidth = Math.min(end * 24 + LABEL, 2400) + "px";
-    $("lanes").style.marginRight = "12px";
+    $("tracks").innerHTML = `<div class="sheet" style="width:${HEAD + end * px + 36}px">${html}<div class="playhead" id="playhead"></div></div>`;
+  }
+  function drawEmpty() {
+    $("tracks").innerHTML = ws.rows.map((r, i) => `<div class="track" style="--c:${color(i + 1)}"><div class="head"><b>${esc(r.name) || "P" + (i + 1)}</b><small>needs arrival and burst</small></div><div class="line"></div></div>`).join("");
+    $("on-cpu").textContent = "Add your processes"; $("on-cpu-left").textContent = "or load a sample to start";
+    $("screen").style.setProperty("--c", "#1b464e"); $("progress").style.width = "0";
+    $("why").innerHTML = "<li>Every decision is explained here.</li>"; $("ready").textContent = "Nobody";
   }
 
   function seek(t) {
     time = Math.max(0, Math.min(t, result.end));
-    $("scrub").value = time;
-    $("clock").textContent = `${time} / ${result.end}`;
-    $("rest").style.width = `calc((100% - ${LABEL}px) * ${1 - time / result.end})`;
-    const states = stateAt(procs, result, time), cpu = states.find((s) => s.state === "Running"), ready = states.filter((s) => s.state === "Ready");
-    $("on-cpu").innerHTML = cpu ? tag(cpu.pid) + `<div>${cpu.left} left</div>` : time === result.end ? "All finished" : "Idle";
-    $("ready").innerHTML = ready.map((s) => tag(s.pid)).join("") || "Nobody";
-    let steps = result.steps.filter((s) => s.t === time);
-    if (!steps.length) steps = [{ text: cpu ? `${procs[cpu.pid - 1].name} keeps the CPU.` : "Nothing is ready yet." }];
-    $("why").innerHTML = steps.map((s) => `<li>${esc(s.text)}</li>`).join("");
-    states.forEach((s) => { const el = $("state-" + s.pid); if (el) el.textContent = s.state; });
+    $("playhead").style.transform = `translateX(${HEAD + time * px}px)`;
+    $("clock").innerHTML = `<b>${Math.floor(time)}</b> / ${result.end}`;
+    const states = stateAt(procs, result, time), cpu = states.find((s) => s.state === "Running"), done = time >= result.end;
+    $("screen").style.setProperty("--c", cpu ? color(cpu.pid) : "#1b464e");
+    $("on-cpu").textContent = cpu ? procs[cpu.pid - 1].name : done ? "All finished" : "CPU idle";
+    const burst = cpu ? procs[cpu.pid - 1].burst : 0;
+    $("on-cpu-left").textContent = cpu ? `${Math.floor(burst - cpu.left)} of ${burst} done` : done ? `Average waiting ${summary.avgWT.toFixed(2)}` : "Nothing is ready";
+    $("progress").style.width = cpu ? (100 * (burst - cpu.left)) / burst + "%" : done ? "100%" : "0";
+    const ready = states.filter((s) => s.state === "Ready").map((s) => tag(s.pid)).join("") || "Nobody";
+    if ($("ready").innerHTML !== ready) $("ready").innerHTML = ready;
+    const last = result.steps.reduce((x, s) => (s.t <= time ? s.t : x), 0);
+    const why = `<li class="when">At ${last}</li>` + result.steps.filter((s) => s.t === last).map((s) => `<li>${esc(s.text)}</li>`).join("");
+    if ($("why").dataset.html !== why) { $("why").innerHTML = why; $("why").dataset.html = why; }
+    states.forEach((s) => { const el = $("state-" + s.pid); if (el.textContent !== s.state) { el.textContent = s.state; el.className = s.state === "Running" ? "live" : ""; } });
   }
-  function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
+  function stop() { cancelAnimationFrame(playing); playing = 0; $("play").innerHTML = ICON.play; $("play").setAttribute("aria-label", "Play"); }
   function play() {
-    if (timer) return stop();
+    if (!result) return;
+    if (playing) return stop();
     if (time >= result.end) seek(0);
-    $("play").textContent = "Pause";
-    timer = setInterval(() => { seek(time + 1); if (time >= result.end) stop(); }, Math.max(120, Math.min(600, 16000 / result.end)));
+    $("play").innerHTML = ICON.pause; $("play").setAttribute("aria-label", "Pause");
+    const speed = Math.max(1.6, result.end / 16);   // units per second: a whole run takes about 16 seconds
+    let before = performance.now();
+    const frame = (now) => {
+      seek(time + (speed * (now - before)) / 1000); before = now;
+      const box = $("tracks"), x = HEAD + time * px - box.scrollLeft;
+      if (x > box.clientWidth - 60 || x < HEAD) box.scrollLeft = time * px - 60;
+      if (time >= result.end) stop(); else playing = requestAnimationFrame(frame);
+    };
+    playing = requestAnimationFrame(frame);
   }
 
-  /* ---------- process table: inputs and results in the same row ---------- */
+  /* Dragging: a clip moves its process's arrival, its right edge trims the burst, anywhere else moves the playhead. */
+  let drag = null;
+  const scrubTo = (e) => { stop(); seek(Math.round((e.clientX - $("tracks").querySelector(".line").getBoundingClientRect().left) / px)); };
+  $("tracks").onpointerdown = (e) => {
+    if (e.button || !result || e.target.closest(".head")) return;
+    const trim = e.target.dataset.trim, move = e.target.closest("[data-move]")?.dataset.move, pid = +(trim || move);
+    drag = pid ? { field: trim ? "burst" : "arrival", row: pid - 1, x: e.clientX, from: procs[pid - 1][trim ? "burst" : "arrival"] } : { scrub: true };
+    $("tracks").setPointerCapture(e.pointerId);
+    e.preventDefault();
+    if (drag.scrub) scrubTo(e);
+  };
+  $("tracks").onpointermove = (e) => {
+    if (!drag) return;
+    if (drag.scrub) return scrubTo(e);
+    const { field, row } = drag, [, low, high] = FIELDS[field];
+    const value = Math.max(low, Math.min(high, drag.from + Math.round((e.clientX - drag.x) / px)));
+    if (value === ws.rows[row][field]) return;
+    stop(); drag.moved = true;
+    ws.rows[row][field] = value;
+    $("procs").querySelector(`[data-row="${row}"][data-field=${field}]`).value = value;
+    update(true);
+  };
+  $("tracks").onpointerup = (e) => { if (drag && !drag.scrub) { if (drag.moved) update(); else scrubTo(e); } drag = null; };
+  $("tracks").onpointercancel = () => { drag = null; };
+
+  /* ---------- processes and results ---------- */
   function columns() { return ["arrival", "burst", ...(ws.priority !== "off" || ALGORITHMS[ws.algorithm].uses.includes("priority") ? ["priority"] : [])]; }
   function drawInputs() {
     $("quantum").value = ws.quantum ?? "";
     const cols = columns();
-    $("procs").tHead.innerHTML = `<tr><th>Process</th>${cols.map((k) => `<th>${FIELDS[k][0]}</th>`).join("")}<th>Finish</th><th>Turnaround</th><th>Waiting</th><th>Response</th><th>State</th><th></th></tr>`;
-    $("procs").tBodies[0].innerHTML = ws.rows.map((r, i) => `<tr><td><span class="swatch" style="--c:${color(i + 1)}"></span><input type="text" maxlength="16" data-row="${i}" data-field="name" aria-label="Name of process ${i + 1}" placeholder="P${i + 1}" value="${esc(r.name)}"></td>${cols.map((k) =>
+    $("procs").tHead.innerHTML = `<tr><th>Process</th>${cols.map((k) => `<th>${FIELDS[k][0]}</th>`).join("")}<th></th></tr>`;
+    $("procs").tBodies[0].innerHTML = ws.rows.map((r, i) => `<tr><td><span class="swatch" style="--c:${color(i + 1)}"></span><input type="text" maxlength="${NAME}" data-row="${i}" data-field="name" aria-label="Name of process ${i + 1}" placeholder="P${i + 1}" value="${esc(r.name)}"></td>${cols.map((k) =>
       `<td><input type="number" inputmode="numeric" data-row="${i}" data-field="${k}" aria-label="P${i + 1} ${FIELDS[k][0]}" min="${FIELDS[k][1]}" max="${FIELDS[k][2]}" value="${r[k] ?? ""}"></td>`).join("")}
-      <td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td id="state-${i + 1}"></td>
-      <td><button class="remove" data-remove="${i}" aria-label="Remove P${i + 1}">Remove</button></td></tr>`).join("");
+      <td><button class="remove" data-remove="${i}" aria-label="Remove P${i + 1}">&times;</button></td></tr>`).join("");
     $("add").disabled = ws.rows.length >= MAX;
   }
   function drawResults() {
-    const cols = columns();
-    summary.rows.forEach((r, i) => {
-      const tr = $("procs").tBodies[0].rows[i], cells = tr.querySelectorAll(".r");
-      [r.finish, r.tat, r.wt, r.rt].forEach((v, k) => (cells[k].textContent = v));
-    });
-    const f = (x) => x.toFixed(2);
-    $("procs").tFoot.innerHTML = `<tr><td colspan="${cols.length + 2}">Average</td><td>${f(summary.avgTAT)}</td><td>${f(summary.avgWT)}</td><td>${f(summary.avgRT)}</td><td colspan="2"></td></tr>`;
+    $("results").tBodies[0].innerHTML = summary.rows.map((r) => `<tr><td><span class="swatch" style="--c:${color(r.pid)}"></span>${nameOf(r.pid)}</td><td>${r.finish}</td><td>${r.tat}</td><td>${r.wt}</td><td>${r.rt}</td></tr>`).join("");
   }
   const setRows = (rows) => { ws.rows = rows; drawInputs(); update(); };
-  const setAlgorithm = (key) => { ws.algorithm = key; drawInputs(); update(); };
+  const setAlgorithm = (key) => { ws.algorithm = key; time = 0; drawInputs(); update(); };
 
   /* ---------- algorithms by member ---------- */
   function drawRoutes() {
@@ -191,7 +237,8 @@
     const id = ["board", "compare", "guide", "team"].includes(location.hash.slice(1)) ? location.hash.slice(1) : "board";
     document.querySelectorAll(".page").forEach((p) => p.classList.toggle("on", p.id === "page-" + id));
     document.querySelectorAll("#nav a").forEach((a) => { const on = a.hash === "#" + id; a.classList.toggle("on", on); if (on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
-    if (id !== "board") stop();
+    document.body.dataset.page = id;
+    if (id !== "board") stop(); else if (result) { fit(); drawTracks(); seek(time); }
     if (id === "compare") drawRanking();
     scrollTo(0, 0);
   }
@@ -239,12 +286,19 @@
   };
   $("clear").onclick = () => { result = null; setRows([blank()]); };
   $("play").onclick = play;
-  $("back").onclick = () => { stop(); seek(time - 1); };
-  $("forward").onclick = () => { stop(); seek(time + 1); };
-  $("scrub").oninput = (e) => { stop(); seek(+e.target.value); };
-  const drag = (e) => { const b = $("axis").getBoundingClientRect(); stop(); seek(Math.round((result.end * (e.clientX - b.left)) / b.width)); };
-  $("lanes").onpointerdown = (e) => { if (e.button === 0) { $("lanes").setPointerCapture(e.pointerId); drag(e); } };
-  $("lanes").onpointermove = (e) => { if ($("lanes").hasPointerCapture(e.pointerId)) drag(e); };
+  const jump = (t) => { if (result) { stop(); seek(t); } };
+  $("start").onclick = () => jump(0);
+  $("back").onclick = () => jump(Math.ceil(time) - 1);
+  $("forward").onclick = () => jump(Math.floor(time) + 1);
+  $("end").onclick = () => jump(result.end);
+  const rescale = () => { if (result && document.body.dataset.page === "board") { fit(); drawTracks(); seek(time); $("tracks").scrollLeft = time * px - $("tracks").clientWidth / 3; } };
+  $("zoom").oninput = rescale;
+  addEventListener("resize", rescale);
+  addEventListener("keydown", (e) => {
+    if (document.body.dataset.page !== "board" || e.target.closest("input,select,button,a")) return;
+    const act = { " ": play, ArrowLeft: $("back").onclick, ArrowRight: $("forward").onclick, Home: $("start").onclick, End: $("end").onclick }[e.key];
+    if (act) { e.preventDefault(); act(); }
+  });
   addEventListener("hashchange", show);
 
   const last = store().current;
