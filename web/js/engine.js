@@ -11,6 +11,7 @@
    Equal priorities are settled by the policy. Ties: earlier arrival, then lower process number. Lower priority number wins. */
 (function (root) {
   "use strict";
+  const name = (p) => p.name || "P" + p.pid;
   const weight = (p) => Math.max(1, 10 - p.priority);
   const waited = (p, c) => c.t - p.arrival - (p.burst - c.left[p.pid]);
   const ratio = (p, c) => (waited(p, c) + p.burst) / p.burst;
@@ -70,17 +71,17 @@
         const p = coming.shift();
         c.left[p.pid] = p.burst;
         c.ready.push(p);
-        log("arrive", p.pid, `P${p.pid} arrives and joins the ready queue.`);
+        log("arrive", p.pid, `${name(p)} arrives and joins the ready queue.`);
       }
       if (cur && used >= limit) {
-        if (c.ready.length) log("expire", cur.pid, `P${cur.pid} has used its turn of ${limit} and goes back to the queue.`);
+        if (c.ready.length) log("expire", cur.pid, `${name(cur)} has used its turn of ${limit} and goes back to the queue.`);
         c.ready.push(cur); cur = null;
       }
       if (cur && c.ready.length && (a.preemptive || priority === "pre")) {
         const rival = pick();
         const allowed = rank(rival) === rank(cur) ? a.preemptive : priority === "pre";
         if (allowed && compare(rival, cur) < 0) {
-          log("preempt", cur.pid, `P${cur.pid} is interrupted by P${rival.pid}: ${reason(rival, [cur, ...c.ready.filter((p) => p !== rival)])}.`);
+          log("preempt", cur.pid, `${name(cur)} is interrupted by ${name(rival)}: ${reason(rival, [cur, ...c.ready.filter((p) => p !== rival)])}.`);
           c.ready.push(cur);
           cur = null;
         }
@@ -98,13 +99,13 @@
         used = 0; limit = a.slice ? a.slice(cur, c) : Infinity;
         first[cur.pid] ??= c.t;
         const last = segments[segments.length - 1];
-        if (!last || last.pid !== cur.pid) log("run", cur.pid, `P${cur.pid} gets the CPU: ${why}.`);
+        if (!last || last.pid !== cur.pid) log("run", cur.pid, `${name(cur)} gets the CPU: ${why}.`);
       }
       occupy(cur.pid, c.t, c.t + 1);
       c.left[cur.pid]--; used++; c.t++;
       if (!c.left[cur.pid]) {
         finish[cur.pid] = c.t;
-        log("done", cur.pid, `P${cur.pid} finishes.`);
+        log("done", cur.pid, `${name(cur)} finishes.`);
         cur = null;
       }
     }

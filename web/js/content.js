@@ -1,21 +1,14 @@
-/* SwitchYard - PART 2: SAMPLE WORKLOADS AND GUIDE TEXT
+/* SwitchYard - PART 2: TEAM AND GUIDE TEXT
    Owner: Rayyan Asif (25SP-004-AI) */
 window.Content = {
   TEAM: [
     { id: "25SP-011-AI", name: "Muhammad Usman Farooqi", short: "Usman", algorithms: ["SJF", "SRTF", "RR"], part: "Part 1: Scheduling engine", files: "engine.js, tests/test.js",
       did: ["The simulator that all eight algorithms share", "The reason given for every scheduling decision", "Automatic tests against a second simulator"] },
     { id: "25SP-004-AI", name: "Rayyan Asif", short: "Rayyan", algorithms: ["FCFS", "HRRN"], part: "Part 2: Metrics and guide", files: "metrics.js, content.js",
-      did: ["Waiting, turnaround and response times", "Process states at any moment", "Comparison of all algorithms, samples and guide text"] },
+      did: ["Waiting, turnaround and response times", "Process states at any moment", "Comparison of all algorithms and guide text"] },
     { id: "25SP-015-AI", name: "Ashar Arshad", short: "Ashar", algorithms: ["LJF", "LRTF", "LOTTERY"], part: "Part 3: Interface", files: "index.html, style.css, app.js, sw.js",
       did: ["The timeline board and playback", "The process table, compare and guide pages", "Saved workspaces, phone layout and offline use"] },
   ],
-  // [arrival, burst, priority]
-  SAMPLES: {
-    "Mixed": [[0, 5, 2], [1, 3, 1], [2, 8, 2], [3, 6, 1], [4, 4, 2]],
-    "Long job first": [[0, 14, 2], [1, 2, 1], [2, 3, 2], [3, 1, 1], [4, 2, 2]],
-    "Gaps in arrival": [[2, 3, 2], [4, 4, 1], [14, 2, 2], [15, 5, 1]],
-    "All at once": [[0, 6, 2], [0, 8, 1], [0, 7, 1], [0, 3, 2]],
-  },
   GUIDE: {
     FCFS: ["Run processes in the order they arrive, each to the end.", "Simple and nobody is skipped.", "One long job makes every short job behind it wait (the convoy effect)."],
     SJF: ["When the CPU is free, run the shortest job waiting.", "Low average waiting time.", "Burst times must be known, and long jobs can starve."],

@@ -3,29 +3,34 @@
    Every edit is simulated again at once; there is no separate "run" step. */
 (function () {
   "use strict";
-  const { ALGORITHMS, run } = window.Engine, { summarize, stateAt, compareAll } = window.Metrics, { TEAM, SAMPLES, GUIDE } = window.Content;
+  const { ALGORITHMS, run } = window.Engine, { summarize, stateAt, compareAll } = window.Metrics, { TEAM, GUIDE } = window.Content;
   const COLORS = ["#0b6b8f", "#b8480f", "#2f7a3a", "#7a3fa6", "#b3275c", "#7d5f00", "#1f5fbf", "#8a3b2a", "#00736b", "#5a5f13", "#a02c9a", "#44546a"];
-  const MAX = 12, MAX_BURST = 60, MAX_TIME = 200, STORE = "switchyard.workspaces";
+  const MAX = 12, MAX_BURST = 60, MAX_TIME = 200, LABEL = 118, STORE = "switchyard.workspaces";
   const $ = (id) => document.getElementById(id);
   const color = (pid) => COLORS[(pid - 1) % COLORS.length];
-  const tag = (pid) => `<span class="tag" style="--c:${color(pid)}">P${pid}</span>`;
+  const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  const nameOf = (pid) => esc(procs[pid - 1].name);
+  const tag = (pid) => `<span class="tag" style="--c:${color(pid)}">${nameOf(pid)}</span>`;
   const ownerOf = (key) => TEAM.find((m) => m.algorithms.includes(key));
   const PRIORITY = { off: "Off", non: "On, non-preemptive", pre: "On, preemptive" };
 
   let me;                       // the member whose name is selected
-  let ws;                       // current workspace: { rows: [{arrival, burst, priority}], algorithm, quantum, priority }
+  let ws;                       // current workspace: { rows: [{name, arrival, burst, priority}], algorithm, quantum, priority }
   let procs, quantum, priority, result, summary;   // latest valid simulation
   let time = 0, timer = null;
 
   /* ---------- workspaces, saved in this browser ---------- */
-  const toRows = (a) => a.map(([arrival, burst, priority]) => ({ arrival, burst, priority }));
+  const blank = () => ({ name: "", arrival: null, burst: null, priority: null });
+  // Example data that earlier versions filled in (arrival-burst). It is dropped; anything a user typed is kept.
+  const OLD_EXAMPLES = ["0-5 1-3 2-8 3-6 4-4", "0-14 1-2 2-3 3-1 4-2", "2-3 4-4 14-2 15-5", "0-6 0-8 0-7 0-3"];
+  const isExample = (rows) => OLD_EXAMPLES.includes(rows.map((r) => `${r.arrival}-${r.burst}`).join(" "));
   const store = () => { try { return JSON.parse(localStorage.getItem(STORE)) || {}; } catch { return {}; } };
   const save = (id = me.id) => { try { localStorage.setItem(STORE, JSON.stringify({ ...store(), current: id, [id]: ws })); } catch { /* storage blocked */ } };
   const whole = (v, low, high) => Number.isInteger(v) && v >= low && v <= high;
   const FIELDS = { arrival: ["Arrival", 0, MAX_TIME], burst: ["Burst", 1, MAX_BURST], priority: ["Priority", 0, 99] };
   const okField = (k, v) => whole(v, FIELDS[k][1], FIELDS[k][2]);
   const okSaved = (w) => w && whole(w.quantum, 1, 20) && Array.isArray(w.rows) && w.rows.length > 0 && w.rows.length <= MAX &&
-    w.rows.every((r) => r && Object.keys(FIELDS).every((k) => okField(k, r[k])));
+    w.rows.every((r) => r && Object.keys(FIELDS).every((k) => r[k] === null || okField(k, r[k]))) && !isExample(w.rows);
 
   /** Choosing a name (own = true) always lands on one of that member's algorithms. */
   function open(id, own) {
@@ -34,12 +39,13 @@
     const start = me.algorithms[0];
     // An algorithm saved by an older version may no longer exist: keep the processes, change only that.
     const before = { PNP: "non", PP: "pre" };   // priority used to be two separate algorithms
-    ws = okSaved(saved) ? { ...saved, algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start,
-      priority: PRIORITY[saved.priority] ? saved.priority : before[saved.algorithm] || "off" } : { rows: toRows(Object.values(SAMPLES)[i]), algorithm: start, quantum: 2, priority: "off" };
+    ws = okSaved(saved) ? { ...saved, rows: saved.rows.map((r) => ({ ...r, name: String(r.name ?? "").slice(0, 16) })), algorithm: ALGORITHMS[saved.algorithm] ? saved.algorithm : start,
+      priority: PRIORITY[saved.priority] ? saved.priority : before[saved.algorithm] || "off" } : { rows: [blank()], algorithm: start, quantum: 2, priority: "off" };
     if (own && !me.algorithms.includes(ws.algorithm)) ws.algorithm = start;
     document.body.dataset.member = me.short.toLowerCase();
     document.querySelectorAll("#who button").forEach((b) => b.setAttribute("aria-pressed", b.dataset.id === id));
     drawGuide();
+    result = null;
     drawInputs(); update();
   }
 
@@ -54,56 +60,61 @@
     $("owner").textContent = `${owner.name}, ${owner.id}`;
     document.querySelectorAll(".priority").forEach((el) => (el.value = ws.priority));
     $("quantum-box").hidden = !a.uses.includes("quantum");
-    const bad = check();
-    $("problem").textContent = bad;
-    if (bad) return;
-    save();
-    procs = ws.rows.map((r, i) => ({ pid: i + 1, ...r }));
+    const { bad, missing } = check();
+    $("problem").textContent = bad || missing;
+    $("problem").classList.toggle("error", !!bad);
+    if (!bad) save();
+    if (missing || bad) { showResult(); return; }
+    procs = ws.rows.map((r, i) => ({ pid: i + 1, ...r, name: r.name.trim() || "P" + (i + 1), priority: r.priority ?? 0 }));
     quantum = ws.quantum; priority = ws.priority;
     result = run(a.key, procs, quantum, priority);
     summary = summarize(procs, result);
     const s = summary, figures = [["Average waiting", s.avgWT.toFixed(2)], ["Average turnaround", s.avgTAT.toFixed(2)], ["Average response", s.avgRT.toFixed(2)],
       ["CPU busy", Math.round(s.cpu) + "%"], ["Switches", s.switches]];
     $("figures").innerHTML = figures.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join("");
-    drawLanes(); drawResults();
+    showResult(); drawLanes(); drawResults();
     $("scrub").max = result.end;
     seek(result.end);
     if (location.hash === "#compare") drawRanking();
   }
 
+  /** The timeline and playback appear once there is something to show. */
+  function showResult() { document.querySelectorAll(".result, #ranking").forEach((el) => (el.hidden = !result)); $("no-data").hidden = !!result; }
+
   function check() {
-    let first = "";
-    document.querySelectorAll("#procs tbody input").forEach((el) => {
-      const i = +el.dataset.row, k = el.dataset.field, ok = okField(k, ws.rows[i][k]);
+    let first = "", missing = "";
+    document.querySelectorAll("#procs tbody [data-field]:not([data-field=name])").forEach((el) => {
+      const i = +el.dataset.row, k = el.dataset.field, v = ws.rows[i][k], ok = v === null || okField(k, v);
+      if (v === null) missing = "Fill in every box to see the timeline. A process name is optional.";
       el.classList.toggle("bad", !ok);
       if (!ok) first ||= `P${i + 1}: ${FIELDS[k][0].toLowerCase()} must be a whole number from ${FIELDS[k][1]} to ${FIELDS[k][2]}.`;
     });
     const okQ = whole(ws.quantum, 1, 20);
     $("quantum").classList.toggle("bad", !okQ);
-    return first || (okQ ? "" : "Quantum must be a whole number from 1 to 20.");
+    return { bad: first || (okQ ? "" : "Quantum must be a whole number from 1 to 20."), missing };
   }
 
   const place = (start, end) => `left:${(100 * start) / result.end}%;width:${(100 * (end - start)) / result.end}%`;
   function drawLanes() {
-    const end = result.end, label = (s) => (s.pid ? "P" + s.pid : "idle");
+    const end = result.end, label = (s) => (s.pid ? nameOf(s.pid) : "idle");
     let html = `<b>CPU</b><div class="lane main">` + result.segments.map((s) =>
       `<i class="${s.pid ? "" : "idle"}" style="${place(s.start, s.end)};--c:${color(s.pid)}" title="${label(s)}: ${s.start} to ${s.end}">${label(s)}</i>`).join("") + "</div>";
     for (const p of procs) {
       const mine = result.segments.filter((s) => s.pid === p.pid);
       let from = p.arrival, bars = "";
       for (const s of mine) {
-        if (s.start > from) bars += `<i class="wait" style="${place(from, s.start)}" title="P${p.pid} waits: ${from} to ${s.start}"></i>`;
-        bars += `<i style="${place(s.start, s.end)}" title="P${p.pid} runs: ${s.start} to ${s.end}"></i>`;
+        if (s.start > from) bars += `<i class="wait" style="${place(from, s.start)}" title="${nameOf(p.pid)} waits: ${from} to ${s.start}"></i>`;
+        bars += `<i style="${place(s.start, s.end)}" title="${nameOf(p.pid)} runs: ${s.start} to ${s.end}"></i>`;
         from = s.end;
       }
-      html += `<b style="color:${color(p.pid)}">P${p.pid}</b><div class="lane" style="--c:${color(p.pid)}">${bars}</div>`;
+      html += `<b style="color:${color(p.pid)}" title="${nameOf(p.pid)}">${nameOf(p.pid)}</b><div class="lane" style="--c:${color(p.pid)}">${bars}</div>`;
     }
     const step = [1, 2, 5, 10, 20, 50, 100].find((n) => end / n <= 26) || 200;
     let axis = "";
     for (let t = 0; t <= end; t += step) if (t === 0 || end - t >= step * 0.7 || t === end) axis += `<span style="left:${(100 * t) / end}%">${t}</span>`;
     if (end % step) axis += `<span style="left:100%">${end}</span>`;
     $("lanes").innerHTML = html + `<b></b><div class="axis" id="axis">${axis}</div><div class="rest" id="rest"></div>`;
-    $("lanes").style.minWidth = Math.min(end * 24 + 52, 2400) + "px";
+    $("lanes").style.minWidth = Math.min(end * 24 + LABEL, 2400) + "px";
     $("lanes").style.marginRight = "12px";
   }
 
@@ -111,13 +122,13 @@
     time = Math.max(0, Math.min(t, result.end));
     $("scrub").value = time;
     $("clock").textContent = `${time} / ${result.end}`;
-    $("rest").style.width = `calc((100% - 52px) * ${1 - time / result.end})`;
+    $("rest").style.width = `calc((100% - ${LABEL}px) * ${1 - time / result.end})`;
     const states = stateAt(procs, result, time), cpu = states.find((s) => s.state === "Running"), ready = states.filter((s) => s.state === "Ready");
     $("on-cpu").innerHTML = cpu ? tag(cpu.pid) + `<div>${cpu.left} left</div>` : time === result.end ? "All finished" : "Idle";
     $("ready").innerHTML = ready.map((s) => tag(s.pid)).join("") || "Nobody";
     let steps = result.steps.filter((s) => s.t === time);
-    if (!steps.length) steps = [{ text: cpu ? `P${cpu.pid} keeps the CPU.` : "Nothing is ready yet." }];
-    $("why").innerHTML = steps.map((s) => `<li>${s.text}</li>`).join("");
+    if (!steps.length) steps = [{ text: cpu ? `${procs[cpu.pid - 1].name} keeps the CPU.` : "Nothing is ready yet." }];
+    $("why").innerHTML = steps.map((s) => `<li>${esc(s.text)}</li>`).join("");
     states.forEach((s) => { const el = $("state-" + s.pid); if (el) el.textContent = s.state; });
   }
   function stop() { clearInterval(timer); timer = null; $("play").textContent = "Play"; }
@@ -134,10 +145,10 @@
     $("quantum").value = ws.quantum ?? "";
     const cols = columns();
     $("procs").tHead.innerHTML = `<tr><th>Process</th>${cols.map((k) => `<th>${FIELDS[k][0]}</th>`).join("")}<th>Finish</th><th>Turnaround</th><th>Waiting</th><th>Response</th><th>State</th><th></th></tr>`;
-    $("procs").tBodies[0].innerHTML = ws.rows.map((r, i) => `<tr><td>${tag(i + 1)}</td>${cols.map((k) =>
+    $("procs").tBodies[0].innerHTML = ws.rows.map((r, i) => `<tr><td><span class="swatch" style="--c:${color(i + 1)}"></span><input type="text" maxlength="16" data-row="${i}" data-field="name" aria-label="Name of process ${i + 1}" placeholder="P${i + 1}" value="${esc(r.name)}"></td>${cols.map((k) =>
       `<td><input type="number" inputmode="numeric" data-row="${i}" data-field="${k}" aria-label="P${i + 1} ${FIELDS[k][0]}" min="${FIELDS[k][1]}" max="${FIELDS[k][2]}" value="${r[k] ?? ""}"></td>`).join("")}
       <td class="r"></td><td class="r"></td><td class="r"></td><td class="r"></td><td id="state-${i + 1}"></td>
-      <td><button class="remove" data-remove="${i}" aria-label="Remove P${i + 1}" ${ws.rows.length === 1 ? "disabled" : ""}>Remove</button></td></tr>`).join("");
+      <td><button class="remove" data-remove="${i}" aria-label="Remove P${i + 1}">Remove</button></td></tr>`).join("");
     $("add").disabled = ws.rows.length >= MAX;
   }
   function drawResults() {
@@ -167,6 +178,7 @@
 
   /* ---------- compare ---------- */
   function drawRanking() {
+    if (!result) return;
     const by = $("sort").value, all = compareAll(procs, quantum, priority).sort((a, b) => a.s[by] - b.s[by] || a.s.avgWT - b.s.avgWT);
     const longest = Math.max(...all.map((x) => x.r.end)), least = all[0].s[by], f = (x) => x.toFixed(2);
     $("ranking").tBodies[0].innerHTML = all.map(({ key, r, s }) => `<tr data-key="${key}" class="${s[by] === least ? "best" : ""}"><td><button>${ALGORITHMS[key].name}</button></td><td class="by">${me.algorithms.includes(key) ? `<b>${me.short}</b>` : ownerOf(key).short}</td>
@@ -185,7 +197,6 @@
   }
 
   $("who").innerHTML = TEAM.map((m) => `<button data-id="${m.id}">${m.short}</button>`).join("");
-  $("sample").innerHTML += Object.keys(SAMPLES).map((s) => `<option>${s}</option>`).join("");
   $("team-list").innerHTML = TEAM.map((m) => `<article class="panel"><h2>${m.name}</h2><div>${m.id}</div><p class="own">${m.algorithms.map((k) => `<button data-key="${k}" data-member="${m.id}">${ALGORITHMS[k].name}</button>`).join("")}</p><ul>${m.did.map((d) => `<li>${d}</li>`).join("")}</ul><strong>${m.part}</strong><br><small>${m.files}</small></article>`).join("");
 
   $("who").onclick = (e) => { if (e.target.dataset.id) { open(e.target.dataset.id, true); if (location.hash === "#team") location.hash = "board"; } };
@@ -206,16 +217,18 @@
   $("quantum").oninput = (e) => { ws.quantum = read(e.target); update(); };
   $("procs").addEventListener("input", (e) => {
     const { row, field } = e.target.dataset;
-    ws.rows[row][field] = e.target.validity.badInput ? NaN : read(e.target);
+    ws.rows[row][field] = field === "name" ? e.target.value : e.target.validity.badInput ? NaN : read(e.target);
     update();
   });
-  $("procs").addEventListener("click", (e) => { const i = e.target.dataset.remove; if (i !== undefined) setRows(ws.rows.filter((_, k) => k !== +i)); });
-  $("add").onclick = () => setRows([...ws.rows, { arrival: Math.min(MAX_TIME, Math.max(0, ...ws.rows.map((r) => r.arrival || 0)) + 1), burst: 3, priority: 2 }]);
-  $("sample").onchange = (e) => { if (e.target.value) setRows(toRows(SAMPLES[e.target.value])); e.target.value = ""; };
-  $("random").onclick = () => {
-    const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-    setRows(toRows(Array.from({ length: rnd(4, 7) }, (_, i) => [i ? rnd(0, 10) : 0, rnd(1, 9), rnd(0, 6)])));
+  $("procs").addEventListener("click", (e) => { const i = e.target.dataset.remove; if (i !== undefined) { const left = ws.rows.filter((_, k) => k !== +i); if (!left.length) result = null; setRows(left.length ? left : [blank()]); } });
+  const addRow = () => {
+    if (ws.rows.length >= MAX) return;
+    setRows([...ws.rows, blank()]);
+    $("procs").querySelector(`[data-row="${ws.rows.length - 1}"]`).focus();
   };
+  $("add").onclick = addRow;
+  $("procs").addEventListener("keydown", (e) => { if (e.key === "Enter" && +e.target.dataset.row === ws.rows.length - 1) addRow(); });
+  $("clear").onclick = () => { result = null; setRows([blank()]); };
   $("play").onclick = play;
   $("back").onclick = () => { stop(); seek(time - 1); };
   $("forward").onclick = () => { stop(); seek(time + 1); };

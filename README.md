@@ -1,6 +1,6 @@
 # SwitchYard
 
-Eight CPU scheduling algorithms on one timeline. Edit the processes and see at once who runs, who waits and why.
+Eight CPU scheduling algorithms on one timeline. Enter your own processes and see at once who runs, who waits and why.
 
 **Live app:** https://switchyard-mauve.vercel.app
 
@@ -22,7 +22,7 @@ Priority is an option for every algorithm: off, non-preemptive or preemptive. Pr
 
 ## Use
 
-- **Timeline:** choose an algorithm, edit the process table, press Play or drag across the timeline.
+- **Timeline:** choose an algorithm, enter your processes (name, arrival, burst), press Play or drag across the timeline.
 - **Compare:** the same processes under all eight algorithms.
 - **Names at the top:** choose Usman, Rayyan or Ashar to open that member's algorithms. Each member keeps separate processes, algorithm and quantum. Workspaces are saved in that browser only; there is no login and nothing syncs between devices.
 - **Offline:** open the live app once, then install it from Chrome or Edge.
